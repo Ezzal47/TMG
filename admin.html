@@ -1,0 +1,1605 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F-35 TMS - Sistema di Gestione Frequentatori</title>
+    
+    <!-- Libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #1e40af;
+            --primary-dark: #1e3a8a;
+            --primary-light: #dbeafe;
+            --secondary: #64748b;
+            --success: #16a34a;
+            --warning: #ea580c;
+            --danger: #dc2626;
+            --dark: #0f172a;
+            --light: #f8fafc;
+            --border: #e2e8f0;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--light);
+            color: var(--dark);
+        }
+
+        /* Layout principale con sidebar */
+        .admin-layout {
+            display: flex;
+            height: 100vh;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 260px;
+            background: var(--dark);
+            color: white;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .sidebar-logo {
+            font-size: 1.5rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .sidebar-nav {
+            flex: 1;
+            padding: 1rem 0;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.875rem 1.5rem;
+            color: rgba(255,255,255,0.7);
+            text-decoration: none;
+            transition: all 0.2s;
+            cursor: pointer;
+            font-size: 0.875rem;
+            font-weight: 500;
+        }
+
+        .nav-item:hover {
+            background: rgba(255,255,255,0.05);
+            color: white;
+        }
+
+        .nav-item.active {
+            background: var(--primary);
+            color: white;
+        }
+
+        .nav-icon {
+            font-size: 1.25rem;
+            width: 24px;
+            text-align: center;
+        }
+
+        /* Main content */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .topbar {
+            background: white;
+            border-bottom: 1px solid var(--border);
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .topbar-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+        }
+
+        .topbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .content-area {
+            flex: 1;
+            padding: 2rem;
+            overflow-y: auto;
+            background: var(--light);
+        }
+
+        /* Cards e componenti UI */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .stat-card {
+            background: white;
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .stat-value {
+            font-size: 2rem;
+            font-weight: 700;
+            color: var(--primary);
+            margin-bottom: 0.5rem;
+        }
+
+        .stat-label {
+            color: var(--secondary);
+            font-size: 0.875rem;
+        }
+
+        .card {
+            background: white;
+            border-radius: 0.75rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            margin-bottom: 1.5rem;
+        }
+
+        .card-header {
+            padding: 1.25rem 1.5rem;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .card-title {
+            font-size: 1.125rem;
+            font-weight: 600;
+        }
+
+        .card-body {
+            padding: 1.5rem;
+        }
+
+        /* Tabelle */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th {
+            background: var(--light);
+            padding: 0.75rem;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.875rem;
+            color: var(--secondary);
+            border-bottom: 2px solid var(--border);
+        }
+
+        td {
+            padding: 0.75rem;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.875rem;
+        }
+
+        tr:hover {
+            background: var(--light);
+        }
+
+        /* Forms */
+        .form-group {
+            margin-bottom: 1.25rem;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1rem;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+            font-size: 0.875rem;
+            color: var(--dark);
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 0.5rem 0.75rem;
+            border: 1px solid var(--border);
+            border-radius: 0.375rem;
+            font-size: 0.875rem;
+            transition: all 0.2s;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(30,64,175,0.1);
+        }
+
+        /* Buttons */
+        .btn {
+            padding: 0.5rem 1rem;
+            border-radius: 0.375rem;
+            font-weight: 500;
+            font-size: 0.875rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: var(--primary-dark);
+        }
+
+        .btn-secondary {
+            background: white;
+            color: var(--dark);
+            border: 1px solid var(--border);
+        }
+
+        .btn-success {
+            background: var(--success);
+            color: white;
+        }
+
+        .btn-danger {
+            background: var(--danger);
+            color: white;
+        }
+
+        .btn-sm {
+            padding: 0.375rem 0.75rem;
+            font-size: 0.75rem;
+        }
+
+        /* User list */
+        .user-list {
+            display: grid;
+            gap: 1rem;
+        }
+
+        .user-card {
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 0.5rem;
+            padding: 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.2s;
+        }
+
+        .user-card:hover {
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .user-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: var(--primary-light);
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+        }
+
+        .user-details {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .user-name {
+            font-weight: 600;
+            font-size: 0.875rem;
+        }
+
+        .user-meta {
+            color: var(--secondary);
+            font-size: 0.75rem;
+        }
+
+        .user-actions {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        /* Badges */
+        .badge {
+            padding: 0.25rem 0.625rem;
+            border-radius: 0.25rem;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+
+        .badge-success {
+            background: var(--success);
+            color: white;
+        }
+
+        .badge-warning {
+            background: var(--warning);
+            color: white;
+        }
+
+        .badge-info {
+            background: var(--primary);
+            color: white;
+        }
+
+        .badge-secondary {
+            background: var(--secondary);
+            color: white;
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 0.75rem;
+            max-width: 600px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .modal-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+        }
+
+        .modal-body {
+            padding: 1.5rem;
+        }
+
+        .modal-footer {
+            padding: 1rem 1.5rem;
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: flex-end;
+            gap: 0.5rem;
+        }
+
+        /* Toast notifications */
+        .toast {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            background: white;
+            padding: 1rem 1.5rem;
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            display: none;
+            align-items: center;
+            gap: 0.75rem;
+            border-left: 4px solid var(--success);
+            z-index: 2000;
+        }
+
+        .toast.show {
+            display: flex;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(100%); }
+            to { transform: translateX(0); }
+        }
+
+        /* Section visibility */
+        .section {
+            display: none;
+        }
+
+        .section.active {
+            display: block;
+        }
+
+        /* Alert */
+        .alert {
+            padding: 1rem;
+            border-radius: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .alert-info {
+            background: var(--primary-light);
+            color: var(--primary-dark);
+            border: 1px solid var(--primary);
+        }
+
+        .alert-success {
+            background: #dcfce7;
+            color: #14532d;
+            border: 1px solid var(--success);
+        }
+
+        .alert-warning {
+            background: #fed7aa;
+            color: #7c2d12;
+            border: 1px solid var(--warning);
+        }
+
+        /* Password strength indicator */
+        .password-strength {
+            height: 4px;
+            background: var(--border);
+            border-radius: 2px;
+            margin-top: 0.5rem;
+            overflow: hidden;
+        }
+
+        .password-strength-bar {
+            height: 100%;
+            transition: all 0.3s;
+            border-radius: 2px;
+        }
+
+        .password-strength-bar.weak {
+            width: 33%;
+            background: var(--danger);
+        }
+
+        .password-strength-bar.medium {
+            width: 66%;
+            background: var(--warning);
+        }
+
+        .password-strength-bar.strong {
+            width: 100%;
+            background: var(--success);
+        }
+
+        .password-requirements {
+            font-size: 0.75rem;
+            color: var(--secondary);
+            margin-top: 0.5rem;
+        }
+
+        /* Activity log */
+        .activity-log {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .activity-item {
+            padding: 0.75rem;
+            border-left: 3px solid var(--primary);
+            background: var(--light);
+            margin-bottom: 0.5rem;
+            border-radius: 0.25rem;
+        }
+
+        .activity-time {
+            font-size: 0.75rem;
+            color: var(--secondary);
+        }
+
+        .activity-text {
+            font-size: 0.875rem;
+            margin-top: 0.25rem;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .admin-layout {
+                flex-direction: column;
+            }
+            
+            .sidebar {
+                width: 100%;
+                position: fixed;
+                bottom: 0;
+                top: auto;
+                height: auto;
+                z-index: 100;
+            }
+            
+            .sidebar-nav {
+                display: flex;
+                overflow-x: auto;
+                padding: 0;
+            }
+            
+            .nav-item {
+                flex: 1;
+                min-width: fit-content;
+                padding: 1rem;
+                justify-content: center;
+            }
+            
+            .main-content {
+                padding-bottom: 60px;
+            }
+            
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="admin-layout">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-logo">
+                    <span style="font-size: 1.5rem;">✈️</span>
+                    F-35 TMS Admin
+                </div>
+            </div>
+            
+            <nav class="sidebar-nav">
+                <div class="nav-item active" onclick="showSection('dashboard')">
+                    <span class="nav-icon">📊</span>
+                    Dashboard
+                </div>
+                <div class="nav-item" onclick="showSection('users')">
+                    <span class="nav-icon">👥</span>
+                    Utenti
+                </div>
+                <div class="nav-item" onclick="showSection('authentication')">
+                    <span class="nav-icon">🔐</span>
+                    Autenticazione
+                </div>
+                <div class="nav-item" onclick="showSection('rooms')">
+                    <span class="nav-icon">🏨</span>
+                    Alloggi
+                </div>
+                <div class="nav-item" onclick="showSection('documents')">
+                    <span class="nav-icon">📄</span>
+                    Documenti
+                </div>
+                <div class="nav-item" onclick="showSection('settings')">
+                    <span class="nav-icon">⚙️</span>
+                    Impostazioni
+                </div>
+                <div class="nav-item" onclick="showSection('logs')">
+                    <span class="nav-icon">📋</span>
+                    Log Attività
+                </div>
+            </nav>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Top Bar -->
+            <header class="topbar">
+                <h1 class="topbar-title" id="pageTitle">Dashboard</h1>
+                <div class="topbar-actions">
+                    <span style="color: var(--secondary); font-size: 0.875rem;">
+                        Ultimo sync: <span id="lastSync">Mai</span>
+                    </span>
+                    <button class="btn btn-secondary btn-sm" onclick="exportData()">
+                        📥 Export
+                    </button>
+                    <button class="btn btn-primary btn-sm" onclick="syncToCloud()">
+                        ☁️ Sync
+                    </button>
+                </div>
+            </header>
+
+            <!-- Content Area -->
+            <div class="content-area">
+                <!-- Dashboard Section -->
+                <section class="section active" id="dashboard">
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="stat-value" id="statTotalUsers">0</div>
+                            <div class="stat-label">Utenti Totali</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value" id="statActiveUsers">0</div>
+                            <div class="stat-label">Utenti Attivi</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value" id="statCompletedRegs">0</div>
+                            <div class="stat-label">Registrazioni Complete</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value" id="statPendingResets">0</div>
+                            <div class="stat-label">Password da Cambiare</div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <h2 class="card-title">Attività Recenti</h2>
+                        </div>
+                        <div class="card-body">
+                            <div class="activity-log" id="recentActivity">
+                                <!-- Populated by JS -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <h2 class="card-title">Utenti da Completare</h2>
+                        </div>
+                        <div class="card-body">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Nome</th>
+                                        <th>CF</th>
+                                        <th>Stato</th>
+                                        <th>Ultimo Accesso</th>
+                                        <th>Azioni</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="pendingUsersTable">
+                                    <!-- Populated by JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Users Section -->
+                <section class="section" id="users">
+                    <div class="card">
+                        <div class="card-header">
+                            <h2 class="card-title">Gestione Utenti</h2>
+                            <button class="btn btn-primary" onclick="showAddUserModal()">
+                                ➕ Aggiungi Utente
+                            </button>
+                        </div>
+                        <div class="card-body">
+                            <div class="form-group">
+                                <input type="text" id="userSearch" placeholder="🔍 Cerca per nome, CF, email..." 
+                                       onkeyup="filterUsers()">
+                            </div>
+                            
+                            <div class="user-list" id="usersList">
+                                <!-- Populated by JS -->
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Authentication Section -->
+                <section class="section" id="authentication">
+                    <div class="card">
+                        <div class="card-header">
+                            <h2 class="card-title">Gestione Credenziali</h2>
+                        </div>
+                        <div class="card-body">
+                            <div class="alert alert-info">
+                                <strong>Sistema di Autenticazione</strong><br>
+                                Gli utenti accedono con:<br>
+                                • Username: Codice Fiscale<br>
+                                • Password: Temporanea (da cambiare al primo accesso)<br>
+                                • Cambio password obbligatorio al primo login
+                            </div>
+
+                            <h3 style="margin: 2rem 0 1rem;">Utenti con Password Temporanea</h3>
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Nome</th>
+                                        <th>Codice Fiscale</th>
+                                        <th>Password Temp</th>
+                                        <th>Stato</th>
+                                        <th>Azioni</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="authTable">
+                                    <!-- Populated by JS -->
+                                </tbody>
+                            </table>
+
+                            <h3 style="margin: 2rem 0 1rem;">Policy Password</h3>
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label>Lunghezza Minima</label>
+                                    <input type="number" id="minPasswordLength" value="8" min="6" max="20">
+                                </div>
+                                <div class="form-group">
+                                    <label>Richiedi Maiuscole</label>
+                                    <select id="requireUppercase">
+                                        <option value="true">Sì</option>
+                                        <option value="false">No</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Richiedi Numeri</label>
+                                    <select id="requireNumbers">
+                                        <option value="true">Sì</option>
+                                        <option value="false">No</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Richiedi Caratteri Speciali</label>
+                                    <select id="requireSpecial">
+                                        <option value="true">Sì</option>
+                                        <option value="false">No</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <button class="btn btn-primary" onclick="savePasswordPolicy()">
+                                Salva Policy
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Rooms Section -->
+                <section class="section" id="rooms">
+                    <div class="card">
+                        <div class="card-header">
+                            <h2 class="card-title">Assegnazione Alloggi</h2>
+                        </div>
+                        <div class="card-body">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label>Utente</label>
+                                    <select id="roomUser">
+                                        <option value="">Seleziona utente...</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Building</label>
+                                    <input type="text" id="roomBuilding" placeholder="es. Zatitude Apartments">
+                                </div>
+                                <div class="form-group">
+                                    <label>Stanza</label>
+                                    <input type="text" id="roomNumber" placeholder="es. 245-B">
+                                </div>
+                                <div class="form-group">
+                                    <label>Letto</label>
+                                    <select id="roomBed">
+                                        <option>Singola</option>
+                                        <option>A</option>
+                                        <option>B</option>
+                                    </select>
+                                </div>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label>Indirizzo Completo</label>
+                                <input type="text" id="roomAddress" placeholder="Via, Città, CAP">
+                            </div>
+                            
+                            <button class="btn btn-success" onclick="assignRoom()">
+                                Assegna Alloggio
+                            </button>
+
+                            <h3 style="margin: 2rem 0 1rem;">Alloggi Assegnati</h3>
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Utente</th>
+                                        <th>Building</th>
+                                        <th>Stanza</th>
+                                        <th>Periodo</th>
+                                        <th>Azioni</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="roomsTable">
+                                    <!-- Populated by JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Settings Section -->
+                <section class="section" id="settings">
+                    <div class="card">
+                        <div class="card-header">
+                            <h2 class="card-title">Impostazioni Sistema</h2>
+                        </div>
+                        <div class="card-body">
+                            <h3>Email</h3>
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label>Email Destinatario</label>
+                                    <input type="email" id="recipientEmail" placeholder="liaison@eglin.af.mil">
+                                </div>
+                                <div class="form-group">
+                                    <label>Email CC</label>
+                                    <input type="email" id="ccEmail" placeholder="backup@eglin.af.mil">
+                                </div>
+                            </div>
+
+                            <h3 style="margin: 2rem 0 1rem;">EmailJS</h3>
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label>Service ID</label>
+                                    <input type="text" id="emailServiceId">
+                                </div>
+                                <div class="form-group">
+                                    <label>Template ID</label>
+                                    <input type="text" id="emailTemplateId">
+                                </div>
+                                <div class="form-group">
+                                    <label>Public Key</label>
+                                    <input type="text" id="emailPublicKey">
+                                </div>
+                            </div>
+
+                            <button class="btn btn-primary" onclick="saveSettings()">
+                                Salva Impostazioni
+                            </button>
+
+                            <h3 style="margin: 2rem 0 1rem;">Backup & Restore</h3>
+                            <div style="display: flex; gap: 1rem;">
+                                <button class="btn btn-secondary" onclick="exportData()">
+                                    📥 Esporta Backup
+                                </button>
+                                <button class="btn btn-secondary" onclick="importData()">
+                                    📤 Importa Backup
+                                </button>
+                                <button class="btn btn-danger" onclick="resetSystem()">
+                                    ⚠️ Reset Sistema
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Logs Section -->
+                <section class="section" id="logs">
+                    <div class="card">
+                        <div class="card-header">
+                            <h2 class="card-title">Log Attività Sistema</h2>
+                            <button class="btn btn-secondary btn-sm" onclick="clearLogs()">
+                                Pulisci Log
+                            </button>
+                        </div>
+                        <div class="card-body">
+                            <div class="activity-log" id="systemLogs" style="max-height: 600px;">
+                                <!-- Populated by JS -->
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <!-- Add User Modal -->
+    <div class="modal" id="addUserModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title">Aggiungi Nuovo Utente</h2>
+            </div>
+            <div class="modal-body">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Grado</label>
+                        <select id="newUserRank">
+                            <option value="">Seleziona...</option>
+                            <option value="Ten">Tenente</option>
+                            <option value="Cap">Capitano</option>
+                            <option value="Magg">Maggiore</option>
+                            <option value="Ten Col">Ten. Colonnello</option>
+                            <option value="Col">Colonnello</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Nome</label>
+                        <input type="text" id="newUserFirstName" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Cognome</label>
+                        <input type="text" id="newUserLastName" required>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Codice Fiscale (sarà lo username)</label>
+                    <input type="text" id="newUserCF" 
+                           pattern="[A-Z]{6}[0-9]{2}[A-Z][0-9]{2}[A-Z][0-9]{3}[A-Z]"
+                           style="text-transform: uppercase;"
+                           maxlength="16" required>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Email</label>
+                        <input type="email" id="newUserEmail" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Telefono</label>
+                        <input type="tel" id="newUserPhone">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Forza Armata</label>
+                        <select id="newUserService">
+                            <option value="">Seleziona...</option>
+                            <option value="Aeronautica Militare">Aeronautica Militare</option>
+                            <option value="Marina Militare">Marina Militare</option>
+                            <option value="Esercito">Esercito</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Reparto</label>
+                        <input type="text" id="newUserUnit">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Password Temporanea</label>
+                    <div style="display: flex; gap: 0.5rem;">
+                        <input type="text" id="newUserPassword" readonly>
+                        <button class="btn btn-secondary" onclick="generateTempPassword()">
+                            Genera
+                        </button>
+                    </div>
+                    <small style="color: var(--secondary);">
+                        L'utente dovrà cambiarla al primo accesso
+                    </small>
+                </div>
+
+                <div class="alert alert-info" style="margin-top: 1rem;">
+                    <strong>Credenziali di accesso:</strong><br>
+                    Username: <span id="previewUsername">-</span><br>
+                    Password: <span id="previewPassword">-</span>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal('addUserModal')">
+                    Annulla
+                </button>
+                <button class="btn btn-primary" onclick="saveUser()">
+                    Crea Utente
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast">
+        <span id="toastMessage"></span>
+    </div>
+
+    <script>
+        // State Management
+        let state = {
+            users: [],
+            rooms: [],
+            documents: [],
+            settings: {
+                recipientEmail: '',
+                ccEmail: '',
+                emailServiceId: '',
+                emailTemplateId: '',
+                emailPublicKey: '',
+                passwordPolicy: {
+                    minLength: 8,
+                    requireUppercase: true,
+                    requireNumbers: true,
+                    requireSpecial: true
+                }
+            },
+            logs: []
+        };
+
+        // Initialize
+        window.addEventListener('load', () => {
+            loadState();
+            updateUI();
+            
+            // Auto-generate password on modal open
+            document.getElementById('newUserCF').addEventListener('input', (e) => {
+                document.getElementById('previewUsername').textContent = e.target.value.toUpperCase();
+            });
+        });
+
+        // Load state from localStorage
+        function loadState() {
+            const saved = localStorage.getItem('f35_admin_auth');
+            if (saved) {
+                state = JSON.parse(saved);
+            }
+        }
+
+        // Save state to localStorage
+        function saveState() {
+            localStorage.setItem('f35_admin_auth', JSON.stringify(state));
+            
+            // Share with user app
+            const sharedData = {
+                users: state.users.map(u => ({
+                    id: u.id,
+                    username: u.codiceFiscale,
+                    passwordHash: u.passwordHash,
+                    mustChangePassword: u.mustChangePassword,
+                    isActive: u.isActive,
+                    firstName: u.firstName,
+                    lastName: u.lastName
+                })),
+                settings: state.settings,
+                documents: state.documents,
+                rooms: state.rooms
+            };
+            localStorage.setItem('f35_shared_auth', JSON.stringify(sharedData));
+            
+            document.getElementById('lastSync').textContent = new Date().toLocaleTimeString('it-IT');
+        }
+
+        // Generate temporary password
+        function generateTempPassword() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#';
+            let password = '';
+            for (let i = 0; i < 10; i++) {
+                password += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            document.getElementById('newUserPassword').value = password;
+            document.getElementById('previewPassword').textContent = password;
+        }
+
+        // Hash password (simple for demo - use bcrypt in production)
+        function hashPassword(password) {
+            return CryptoJS.SHA256(password).toString();
+        }
+
+        // Save new user
+        function saveUser() {
+            const user = {
+                id: 'USER-' + Date.now(),
+                rank: document.getElementById('newUserRank').value,
+                firstName: document.getElementById('newUserFirstName').value,
+                lastName: document.getElementById('newUserLastName').value,
+                codiceFiscale: document.getElementById('newUserCF').value.toUpperCase(),
+                email: document.getElementById('newUserEmail').value,
+                phone: document.getElementById('newUserPhone').value,
+                service: document.getElementById('newUserService').value,
+                unit: document.getElementById('newUserUnit').value,
+                tempPassword: document.getElementById('newUserPassword').value,
+                passwordHash: hashPassword(document.getElementById('newUserPassword').value),
+                mustChangePassword: true,
+                isActive: true,
+                createdAt: new Date().toISOString(),
+                lastLogin: null,
+                registrationComplete: false
+            };
+
+            if (!user.firstName || !user.lastName || !user.codiceFiscale || !user.tempPassword) {
+                showToast('Compila tutti i campi obbligatori', 'error');
+                return;
+            }
+
+            // Check if CF already exists
+            if (state.users.find(u => u.codiceFiscale === user.codiceFiscale)) {
+                showToast('Codice Fiscale già esistente', 'error');
+                return;
+            }
+
+            state.users.push(user);
+            
+            // Log activity
+            addLog(`Nuovo utente creato: ${user.rank} ${user.firstName} ${user.lastName} (CF: ${user.codiceFiscale})`);
+            
+            saveState();
+            closeModal('addUserModal');
+            updateUI();
+            showToast('Utente creato con successo');
+            
+            // Show credentials
+            alert(`Credenziali per ${user.firstName} ${user.lastName}:\n\nUsername: ${user.codiceFiscale}\nPassword: ${user.tempPassword}\n\nL'utente dovrà cambiare la password al primo accesso.`);
+        }
+
+        // Add log entry
+        function addLog(message) {
+            state.logs.unshift({
+                timestamp: new Date().toISOString(),
+                message: message
+            });
+            
+            // Keep only last 100 logs
+            if (state.logs.length > 100) {
+                state.logs = state.logs.slice(0, 100);
+            }
+        }
+
+        // Show section
+        function showSection(sectionId) {
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            document.getElementById(sectionId).classList.add('active');
+            
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            event.currentTarget.classList.add('active');
+            
+            // Update page title
+            const titles = {
+                dashboard: 'Dashboard',
+                users: 'Gestione Utenti',
+                authentication: 'Autenticazione',
+                rooms: 'Alloggi',
+                documents: 'Documenti',
+                settings: 'Impostazioni',
+                logs: 'Log Attività'
+            };
+            document.getElementById('pageTitle').textContent = titles[sectionId] || 'Dashboard';
+        }
+
+        // Update UI
+        function updateUI() {
+            // Dashboard stats
+            document.getElementById('statTotalUsers').textContent = state.users.length;
+            document.getElementById('statActiveUsers').textContent = state.users.filter(u => u.isActive).length;
+            document.getElementById('statCompletedRegs').textContent = state.users.filter(u => u.registrationComplete).length;
+            document.getElementById('statPendingResets').textContent = state.users.filter(u => u.mustChangePassword).length;
+            
+            // Recent activity
+            const recentActivity = document.getElementById('recentActivity');
+            recentActivity.innerHTML = state.logs.slice(0, 5).map(log => `
+                <div class="activity-item">
+                    <div class="activity-time">${new Date(log.timestamp).toLocaleString('it-IT')}</div>
+                    <div class="activity-text">${log.message}</div>
+                </div>
+            `).join('') || '<p style="color: var(--secondary);">Nessuna attività recente</p>';
+            
+            // Pending users table
+            const pendingUsers = state.users.filter(u => !u.registrationComplete || u.mustChangePassword);
+            document.getElementById('pendingUsersTable').innerHTML = pendingUsers.map(user => `
+                <tr>
+                    <td>${user.rank} ${user.firstName} ${user.lastName}</td>
+                    <td style="font-family: monospace;">${user.codiceFiscale}</td>
+                    <td>
+                        ${user.mustChangePassword ? '<span class="badge badge-warning">Password temp</span>' : ''}
+                        ${!user.registrationComplete ? '<span class="badge badge-secondary">Da completare</span>' : ''}
+                    </td>
+                    <td>${user.lastLogin ? new Date(user.lastLogin).toLocaleDateString('it-IT') : 'Mai'}</td>
+                    <td>
+                        <button class="btn btn-sm btn-primary" onclick="sendCredentials('${user.id}')">
+                            Invia Credenziali
+                        </button>
+                    </td>
+                </tr>
+            `).join('') || '<tr><td colspan="5" style="text-align: center;">Nessun utente in attesa</td></tr>';
+            
+            // Users list
+            updateUsersList();
+            
+            // Authentication table
+            const authUsers = state.users.filter(u => u.mustChangePassword);
+            document.getElementById('authTable').innerHTML = authUsers.map(user => `
+                <tr>
+                    <td>${user.rank} ${user.firstName} ${user.lastName}</td>
+                    <td style="font-family: monospace;">${user.codiceFiscale}</td>
+                    <td style="font-family: monospace;">${user.tempPassword || '***'}</td>
+                    <td>
+                        <span class="badge badge-warning">Da cambiare</span>
+                    </td>
+                    <td>
+                        <button class="btn btn-sm btn-secondary" onclick="resetPassword('${user.id}')">
+                            Reset
+                        </button>
+                    </td>
+                </tr>
+            `).join('') || '<tr><td colspan="5" style="text-align: center;">Nessun utente con password temporanea</td></tr>';
+            
+            // Rooms select
+            const roomUserSelect = document.getElementById('roomUser');
+            roomUserSelect.innerHTML = '<option value="">Seleziona utente...</option>' +
+                state.users.map(user => 
+                    `<option value="${user.id}">${user.rank} ${user.firstName} ${user.lastName}</option>`
+                ).join('');
+            
+            // Rooms table
+            document.getElementById('roomsTable').innerHTML = state.rooms.map(room => {
+                const user = state.users.find(u => u.id === room.userId);
+                return `
+                    <tr>
+                        <td>${user ? `${user.rank} ${user.lastName}` : 'N/A'}</td>
+                        <td>${room.building}</td>
+                        <td>${room.number}</td>
+                        <td>${room.checkIn || '-'} - ${room.checkOut || '-'}</td>
+                        <td>
+                            <button class="btn btn-sm btn-danger" onclick="removeRoom('${room.userId}')">
+                                Rimuovi
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('') || '<tr><td colspan="5" style="text-align: center;">Nessun alloggio assegnato</td></tr>';
+            
+            // System logs
+            document.getElementById('systemLogs').innerHTML = state.logs.map(log => `
+                <div class="activity-item">
+                    <div class="activity-time">${new Date(log.timestamp).toLocaleString('it-IT')}</div>
+                    <div class="activity-text">${log.message}</div>
+                </div>
+            `).join('') || '<p style="color: var(--secondary);">Nessun log disponibile</p>';
+            
+            // Load settings
+            if (state.settings) {
+                document.getElementById('recipientEmail').value = state.settings.recipientEmail || '';
+                document.getElementById('ccEmail').value = state.settings.ccEmail || '';
+                document.getElementById('emailServiceId').value = state.settings.emailServiceId || '';
+                document.getElementById('emailTemplateId').value = state.settings.emailTemplateId || '';
+                document.getElementById('emailPublicKey').value = state.settings.emailPublicKey || '';
+                
+                if (state.settings.passwordPolicy) {
+                    document.getElementById('minPasswordLength').value = state.settings.passwordPolicy.minLength || 8;
+                    document.getElementById('requireUppercase').value = state.settings.passwordPolicy.requireUppercase ? 'true' : 'false';
+                    document.getElementById('requireNumbers').value = state.settings.passwordPolicy.requireNumbers ? 'true' : 'false';
+                    document.getElementById('requireSpecial').value = state.settings.passwordPolicy.requireSpecial ? 'true' : 'false';
+                }
+            }
+        }
+
+        // Update users list
+        function updateUsersList(filter = '') {
+            let users = state.users;
+            
+            if (filter) {
+                filter = filter.toLowerCase();
+                users = users.filter(u => 
+                    u.firstName.toLowerCase().includes(filter) ||
+                    u.lastName.toLowerCase().includes(filter) ||
+                    u.codiceFiscale.toLowerCase().includes(filter) ||
+                    u.email.toLowerCase().includes(filter)
+                );
+            }
+            
+            document.getElementById('usersList').innerHTML = users.map(user => `
+                <div class="user-card">
+                    <div class="user-info">
+                        <div class="user-avatar">
+                            ${user.firstName[0]}${user.lastName[0]}
+                        </div>
+                        <div class="user-details">
+                            <div class="user-name">${user.rank} ${user.firstName} ${user.lastName}</div>
+                            <div class="user-meta">CF: ${user.codiceFiscale} | ${user.email}</div>
+                            <div class="user-meta">${user.service} - ${user.unit}</div>
+                        </div>
+                    </div>
+                    <div class="user-actions">
+                        ${user.isActive ? 
+                            '<span class="badge badge-success">Attivo</span>' :
+                            '<span class="badge badge-secondary">Inattivo</span>'
+                        }
+                        ${user.mustChangePassword ? 
+                            '<span class="badge badge-warning">Pwd Temp</span>' : ''
+                        }
+                        ${user.registrationComplete ? 
+                            '<span class="badge badge-info">Completo</span>' : ''
+                        }
+                        <button class="btn btn-sm btn-secondary" onclick="editUser('${user.id}')">
+                            Modifica
+                        </button>
+                        <button class="btn btn-sm btn-danger" onclick="deleteUser('${user.id}')">
+                            Elimina
+                        </button>
+                    </div>
+                </div>
+            `).join('') || '<p style="text-align: center; color: var(--secondary);">Nessun utente trovato</p>';
+        }
+
+        // Filter users
+        function filterUsers() {
+            const filter = document.getElementById('userSearch').value;
+            updateUsersList(filter);
+        }
+
+        // Send credentials
+        function sendCredentials(userId) {
+            const user = state.users.find(u => u.id === userId);
+            if (!user) return;
+            
+            const message = `
+Credenziali di accesso F-35 TMS:
+
+Username: ${user.codiceFiscale}
+Password: ${user.tempPassword || '[Password già cambiata]'}
+
+${user.mustChangePassword ? 'IMPORTANTE: Dovrai cambiare la password al primo accesso.' : ''}
+
+Link: ${window.location.origin}/app.html
+
+Cordiali saluti,
+Liaison Officer
+            `.trim();
+            
+            // In production, send via email
+            // For now, show in alert
+            alert(message);
+            
+            addLog(`Credenziali inviate a ${user.firstName} ${user.lastName}`);
+            saveState();
+            showToast('Credenziali inviate');
+        }
+
+        // Reset password
+        function resetPassword(userId) {
+            const user = state.users.find(u => u.id === userId);
+            if (!user) return;
+            
+            const newPassword = generateRandomPassword();
+            user.tempPassword = newPassword;
+            user.passwordHash = hashPassword(newPassword);
+            user.mustChangePassword = true;
+            
+            addLog(`Password reset per ${user.firstName} ${user.lastName}`);
+            saveState();
+            updateUI();
+            
+            alert(`Nuova password per ${user.firstName} ${user.lastName}:\n${newPassword}`);
+        }
+
+        function generateRandomPassword() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#';
+            let password = '';
+            for (let i = 0; i < 10; i++) {
+                password += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return password;
+        }
+
+        // Delete user
+        function deleteUser(userId) {
+            if (!confirm('Sei sicuro di voler eliminare questo utente?')) return;
+            
+            const user = state.users.find(u => u.id === userId);
+            state.users = state.users.filter(u => u.id !== userId);
+            
+            addLog(`Utente eliminato: ${user.firstName} ${user.lastName}`);
+            saveState();
+            updateUI();
+            showToast('Utente eliminato');
+        }
+
+        // Edit user
+        function editUser(userId) {
+            const user = state.users.find(u => u.id === userId);
+            if (!user) return;
+            
+            // Populate modal
+            document.getElementById('newUserRank').value = user.rank;
+            document.getElementById('newUserFirstName').value = user.firstName;
+            document.getElementById('newUserLastName').value = user.lastName;
+            document.getElementById('newUserCF').value = user.codiceFiscale;
+            document.getElementById('newUserEmail').value = user.email;
+            document.getElementById('newUserPhone').value = user.phone;
+            document.getElementById('newUserService').value = user.service;
+            document.getElementById('newUserUnit').value = user.unit;
+            
+            document.getElementById('addUserModal').classList.add('active');
+        }
+
+        // Assign room
+        function assignRoom() {
+            const room = {
+                userId: document.getElementById('roomUser').value,
+                building: document.getElementById('roomBuilding').value,
+                number: document.getElementById('roomNumber').value,
+                bed: document.getElementById('roomBed').value,
+                address: document.getElementById('roomAddress').value,
+                assignedAt: new Date().toISOString()
+            };
+            
+            if (!room.userId || !room.building || !room.number) {
+                showToast('Compila tutti i campi', 'error');
+                return;
+            }
+            
+            // Remove existing assignment
+            state.rooms = state.rooms.filter(r => r.userId !== room.userId);
+            state.rooms.push(room);
+            
+            const user = state.users.find(u => u.id === room.userId);
+            addLog(`Alloggio assegnato a ${user.firstName} ${user.lastName}: ${room.building} ${room.number}`);
+            
+            saveState();
+            updateUI();
+            showToast('Alloggio assegnato');
+        }
+
+        // Remove room
+        function removeRoom(userId) {
+            state.rooms = state.rooms.filter(r => r.userId !== userId);
+            saveState();
+            updateUI();
+        }
+
+        // Save settings
+        function saveSettings() {
+            state.settings = {
+                recipientEmail: document.getElementById('recipientEmail').value,
+                ccEmail: document.getElementById('ccEmail').value,
+                emailServiceId: document.getElementById('emailServiceId').value,
+                emailTemplateId: document.getElementById('emailTemplateId').value,
+                emailPublicKey: document.getElementById('emailPublicKey').value,
+                passwordPolicy: state.settings.passwordPolicy
+            };
+            
+            saveState();
+            showToast('Impostazioni salvate');
+        }
+
+        // Save password policy
+        function savePasswordPolicy() {
+            state.settings.passwordPolicy = {
+                minLength: parseInt(document.getElementById('minPasswordLength').value),
+                requireUppercase: document.getElementById('requireUppercase').value === 'true',
+                requireNumbers: document.getElementById('requireNumbers').value === 'true',
+                requireSpecial: document.getElementById('requireSpecial').value === 'true'
+            };
+            
+            saveState();
+            showToast('Policy password aggiornata');
+        }
+
+        // Export data
+        function exportData() {
+            const dataStr = JSON.stringify(state, null, 2);
+            const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
+            
+            const exportFileDefaultName = `f35_backup_${new Date().toISOString().split('T')[0]}.json`;
+            
+            const linkElement = document.createElement('a');
+            linkElement.setAttribute('href', dataUri);
+            linkElement.setAttribute('download', exportFileDefaultName);
+            linkElement.click();
+            
+            showToast('Backup esportato');
+        }
+
+        // Import data
+        function importData() {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = '.json';
+            
+            input.onchange = e => {
+                const file = e.target.files[0];
+                const reader = new FileReader();
+                
+                reader.onload = event => {
+                    try {
+                        state = JSON.parse(event.target.result);
+                        saveState();
+                        updateUI();
+                        showToast('Backup importato con successo');
+                    } catch (error) {
+                        showToast('File non valido', 'error');
+                    }
+                };
+                
+                reader.readAsText(file);
+            };
+            
+            input.click();
+        }
+
+        // Reset system
+        function resetSystem() {
+            if (!confirm('⚠️ Questo cancellerà TUTTI i dati. Sei sicuro?')) return;
+            if (!confirm('Seconda conferma: tutti i dati verranno PERSI. Continuare?')) return;
+            
+            state = {
+                users: [],
+                rooms: [],
+                documents: [],
+                settings: state.settings,
+                logs: []
+            };
+            
+            saveState();
+            updateUI();
+            showToast('Sistema resettato');
+        }
+
+        // Clear logs
+        function clearLogs() {
+            if (!confirm('Pulire tutti i log?')) return;
+            state.logs = [];
+            saveState();
+            updateUI();
+            showToast('Log puliti');
+        }
+
+        // Sync to cloud
+        function syncToCloud() {
+            // Implement cloud sync if needed
+            saveState();
+            showToast('Sincronizzazione completata');
+        }
+
+        // Modal functions
+        function showAddUserModal() {
+            // Clear form
+            document.getElementById('addUserModal').querySelectorAll('input, select').forEach(el => {
+                el.value = '';
+            });
+            generateTempPassword();
+            document.getElementById('addUserModal').classList.add('active');
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.remove('active');
+        }
+
+        // Toast notification
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMessage').textContent = message;
+            toast.style.borderLeftColor = type === 'error' ? 'var(--danger)' : 'var(--success)';
+            toast.classList.add('show');
+            
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+        // Auto-save
+        setInterval(() => {
+            saveState();
+        }, 30000); // Save every 30 seconds
+    </script>
+</body>
+</html>
